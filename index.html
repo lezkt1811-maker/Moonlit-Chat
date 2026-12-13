@@ -1,0 +1,1034 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0714">
+<meta name="description" content="Moonlit Chat: live chat where every badge shows your true-sky 13-sign Moon, including Ophiuchus, calculated from real IAU constellation boundaries.">
+<title>Moonlit Chat · True-Sky 13-Sign Moon Chat</title>
+<script src="https://cdn.jsdelivr.net/npm/astronomy-engine@2.1.19/astronomy.browser.min.js"></script>
+<style>
+  :root {
+    --night: #0b0714;
+    --plum: #160e29;
+    --plum-2: #21143d;
+    --gold: #f5c84c;
+    --gold-soft: rgba(245, 200, 76, .18);
+    --text: #f7f1ff;
+    --muted: #c9bde0;
+    --danger: #ff8a8a;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: radial-gradient(ellipse at top, #1a0f33 0%, var(--night) 60%) fixed;
+    color: var(--text);
+    font: 18px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    -webkit-text-size-adjust: 100%;
+  }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+  .hidden { display: none !important; }
+  .glyph { font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "Apple Symbols", "DejaVu Sans", sans-serif; }
+
+  /* ---------- Moon Gate ---------- */
+  #gate {
+    position: fixed; inset: 0; z-index: 20; overflow-y: auto;
+    display: flex; align-items: flex-start; justify-content: center;
+    padding: 24px 14px 40px;
+    background: rgba(11, 7, 20, .96);
+  }
+  .card {
+    width: 100%; max-width: 560px;
+    background: var(--plum);
+    border: 2px solid var(--gold);
+    border-radius: var(--radius);
+    padding: 22px 20px;
+    box-shadow: 0 0 40px rgba(245, 200, 76, .15);
+  }
+  .card h1 { margin: 0 0 4px; color: var(--gold); font-size: 30px; letter-spacing: .5px; }
+  .card .sub { margin: 0 0 18px; color: var(--muted); }
+  .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+  .tabs button {
+    flex: 1; padding: 10px; border-radius: 10px;
+    background: transparent; border: 2px solid var(--gold-soft); color: var(--muted); font-weight: 700;
+  }
+  .tabs button[aria-selected="true"] { border-color: var(--gold); color: var(--gold); background: var(--gold-soft); }
+  label { display: block; font-weight: 700; margin: 14px 0 6px; }
+  .hint { color: var(--muted); font-size: 16px; margin: 4px 0 0; }
+  input[type="text"], input[type="date"], input[type="time"], select {
+    width: 100%; padding: 12px 14px; min-height: 50px;
+    background: var(--night); border: 2px solid #4a3a6e; border-radius: 10px;
+  }
+  input:focus, select:focus { border-color: var(--gold); outline: none; }
+  input[type="date"], input[type="time"] { color-scheme: dark; }
+  .row { display: flex; gap: 10px; }
+  .row > * { flex: 1; min-width: 0; }
+  .check { display: flex; align-items: center; gap: 10px; font-weight: 400; margin-top: 10px; }
+  .check input { width: 24px; height: 24px; accent-color: var(--gold); }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-height: 50px; padding: 10px 18px; border-radius: 10px;
+    border: 2px solid var(--gold); background: transparent; color: var(--gold); font-weight: 800;
+  }
+  .btn.primary { background: var(--gold); color: var(--night); }
+  .btn:disabled { opacity: .5; cursor: not-allowed; }
+  .btn.block { width: 100%; margin-top: 18px; }
+  #cityResults { list-style: none; margin: 8px 0 0; padding: 0; }
+  #cityResults button {
+    width: 100%; text-align: left; padding: 10px 12px; margin-top: 6px;
+    background: var(--plum-2); border: 1px solid #4a3a6e; border-radius: 10px;
+  }
+  #cityResults button:hover { border-color: var(--gold); }
+  .chosen { margin-top: 8px; color: var(--gold); font-weight: 700; }
+  .error { color: var(--danger); font-weight: 700; margin-top: 10px; }
+  .sign-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+  .sign-grid button {
+    padding: 10px 6px; border-radius: 10px; background: var(--night);
+    border: 2px solid #4a3a6e; display: flex; flex-direction: column; align-items: center;
+  }
+  .sign-grid button .glyph { font-size: 30px; color: var(--gold); line-height: 1.1; }
+  .sign-grid button[aria-pressed="true"] { border-color: var(--gold); background: var(--gold-soft); }
+  #reveal {
+    margin-top: 20px; padding: 18px; text-align: center;
+    border: 2px dashed var(--gold); border-radius: var(--radius); background: var(--night);
+  }
+  #reveal .big { font-size: 72px; line-height: 1; color: var(--gold); text-shadow: 0 0 24px rgba(245, 200, 76, .6); }
+  #reveal .deg { font-size: 26px; font-weight: 800; margin-top: 8px; }
+  #reveal p { margin: 8px 0 0; color: var(--muted); font-size: 16px; }
+  #reveal .note { color: var(--text); background: var(--plum-2); border-radius: 10px; padding: 10px; text-align: left; }
+
+  /* ---------- Chat layout ---------- */
+  #app { display: flex; flex-direction: column; height: 100dvh; }
+  header { background: var(--plum); border-bottom: 2px solid var(--gold); }
+  .transit {
+    display: flex; align-items: center; justify-content: center; gap: 8px; flex-wrap: wrap;
+    padding: 8px 12px; background: var(--night); color: var(--gold); font-weight: 800; text-align: center;
+  }
+  .transit .glyph { font-size: 24px; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; }
+  .brand { font-weight: 900; color: var(--gold); font-size: 20px; margin-right: auto; white-space: nowrap; }
+  .rooms { display: flex; gap: 6px; overflow-x: auto; padding: 0 10px 10px; }
+  .rooms button {
+    white-space: nowrap; padding: 8px 14px; border-radius: 999px;
+    border: 2px solid var(--gold-soft); background: transparent; color: var(--muted); font-weight: 700;
+  }
+  .rooms button[aria-current="true"] { border-color: var(--gold); color: var(--night); background: var(--gold); }
+  .icon-btn {
+    min-height: 44px; min-width: 44px; padding: 6px 12px; border-radius: 10px;
+    border: 2px solid var(--gold-soft); background: transparent; color: var(--gold); font-weight: 800;
+  }
+  .me-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 999px; border: 2px solid var(--gold); color: var(--gold); font-weight: 800;
+    white-space: nowrap; background: transparent; min-width: 0; overflow: hidden;
+  }
+  .me-badge span:last-child { overflow: hidden; text-overflow: ellipsis; }
+  #drawerBtn { flex-shrink: 0; white-space: nowrap; }
+  .mode-note { padding: 6px 12px; font-size: 15px; text-align: center; background: #3b2a12; color: #ffe2a0; }
+  main { flex: 1; display: flex; min-height: 0; }
+  #messages { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  .msg {
+    background: var(--plum); border: 1px solid #36275a; border-radius: var(--radius);
+    padding: 10px 12px; max-width: 760px; transition: opacity .2s;
+  }
+  .msg.mine { border-color: var(--gold-soft); background: var(--plum-2); align-self: flex-end; }
+  .msg .meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 15px; color: var(--muted); }
+  .msg .name { color: var(--text); font-weight: 800; font-size: 17px; }
+  .msg .text { margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 1px 9px; border-radius: 999px; border: 1px solid var(--gold);
+    color: var(--gold); font-weight: 800; font-size: 14px; background: rgba(245, 200, 76, .08);
+  }
+  .badge .glyph { font-size: 17px; }
+  #messages.filtering .msg:not(.hl) { opacity: .28; }
+  #messages.filtering .msg.hl { border-color: var(--gold); box-shadow: 0 0 14px rgba(245, 200, 76, .35); }
+  .empty { margin: auto; text-align: center; color: var(--muted); padding: 30px; }
+  .system { align-self: center; color: var(--muted); font-size: 15px; text-align: center; }
+
+  aside {
+    width: 380px; flex-shrink: 0; overflow-y: auto; overflow-x: hidden; padding: 12px;
+    background: var(--plum); border-left: 2px solid var(--gold-soft);
+  }
+  aside h2 { font-size: 18px; color: var(--gold); margin: 6px 0 10px; }
+  .filters { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 6px; }
+  .filters .lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .filters button {
+    display: flex; align-items: center; gap: 6px; padding: 8px; border-radius: 10px;
+    background: var(--night); border: 2px solid #36275a; text-align: left; font-size: 16px; min-width: 0;
+  }
+  .filters button .glyph { font-size: 22px; color: var(--gold); width: 26px; text-align: center; }
+  .filters button .count {
+    margin-left: auto; min-width: 26px; text-align: center; border-radius: 999px;
+    background: var(--plum-2); color: var(--muted); font-size: 14px; font-weight: 800; padding: 0 6px;
+  }
+  .filters button .count.on { background: var(--gold); color: var(--night); }
+  .filters button[aria-pressed="true"] { border-color: var(--gold); background: var(--gold-soft); }
+  #onlineList { list-style: none; padding: 0; margin: 0; }
+  #onlineList li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #2c1f4a; }
+  .clear-filter { margin-top: 8px; width: 100%; }
+
+  .composer {
+    display: flex; gap: 8px; padding: 10px; padding-bottom: max(10px, env(safe-area-inset-bottom));
+    background: var(--plum); border-top: 2px solid var(--gold);
+  }
+  .composer input {
+    flex: 1; min-height: 52px; padding: 12px 14px; border-radius: 12px;
+    background: var(--night); border: 2px solid #4a3a6e;
+  }
+  .composer .btn { min-width: 84px; }
+
+  .scrim { position: fixed; inset: 0; background: rgba(0, 0, 0, .55); z-index: 9; }
+  @media (max-width: 899px) {
+    aside {
+      position: fixed; top: 0; right: 0; bottom: 0; z-index: 10; width: min(380px, 94vw);
+      transform: translateX(100%); transition: transform .2s ease; border-left: 2px solid var(--gold);
+    }
+    aside.open { transform: translateX(0); }
+    .filters button { padding: 8px 6px; gap: 4px; }
+    .filters button .count { min-width: 22px; padding: 0 4px; }
+    .brand { font-size: 18px; }
+    .brand .word { display: none; }
+  }
+  @media (min-width: 900px) {
+    #drawerBtn, .drawer-close, .scrim { display: none !important; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<!-- ======================= MOON GATE ======================= -->
+<section id="gate" aria-labelledby="gateTitle">
+  <div class="card">
+    <h1 id="gateTitle"><span class="glyph">☾</span> Moonlit Chat</h1>
+    <p class="sub">Real-time chat under the true sky. We find where the Moon actually stood among the 13 constellations on the ecliptic, Ophiuchus included, when you were born.</p>
+
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tabCalc" aria-selected="true" aria-controls="panelCalc">Calculate my Moon</button>
+      <button role="tab" id="tabPick" aria-selected="false" aria-controls="panelPick">I know my Moon</button>
+    </div>
+
+    <label for="displayName">Display name</label>
+    <input type="text" id="displayName" maxlength="24" autocomplete="nickname" placeholder="e.g. LunarWitch">
+
+    <div id="panelCalc" role="tabpanel" aria-labelledby="tabCalc">
+      <div class="row">
+        <div>
+          <label for="birthDate">Birth date</label>
+          <input type="date" id="birthDate" min="1800-01-01" max="2100-12-31">
+        </div>
+        <div>
+          <label for="birthTime">Birth time</label>
+          <input type="time" id="birthTime" value="12:00">
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" id="unknownTime"> I don't know my exact birth time</label>
+
+      <label for="cityInput">Birth city</label>
+      <div class="row">
+        <input type="text" id="cityInput" placeholder="e.g. Lisbon" autocomplete="off" style="flex:3">
+        <button class="btn" id="citySearch" type="button" style="flex:1">Find</button>
+      </div>
+      <ul id="cityResults"></ul>
+      <div id="cityChosen" class="chosen hidden"></div>
+      <p class="hint">The city sets the time zone, so your local birth time can be converted to UTC. City search uses the free Open-Meteo service.</p>
+
+      <label for="utcOffset">Or set the UTC offset yourself</label>
+      <select id="utcOffset">
+        <option value="">Use the city's time zone</option>
+      </select>
+
+      <button class="btn primary block" id="calcBtn" type="button">Reveal my 13-sign Moon</button>
+    </div>
+
+    <div id="panelPick" role="tabpanel" aria-labelledby="tabPick" class="hidden">
+      <label>Choose your 13-sign Moon</label>
+      <div class="sign-grid" id="pickGrid"></div>
+    </div>
+
+    <div id="gateError" class="error hidden" role="alert"></div>
+
+    <div id="reveal" class="hidden" aria-live="polite">
+      <div class="big glyph" id="revealGlyph"></div>
+      <div class="deg" id="revealDeg"></div>
+      <p id="revealDetail"></p>
+      <p id="revealNote" class="note hidden"></p>
+      <p id="revealSky"></p>
+      <button class="btn primary block" id="enterBtn" type="button">Enter Moonlit Room</button>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= CHAT APP ======================= -->
+<div id="app" class="hidden">
+  <header>
+    <div class="transit" id="transit" aria-live="polite">Reading the sky…</div>
+    <div class="bar">
+      <span class="brand"><span class="glyph">☾</span><span class="word"> Moonlit</span></span>
+      <button class="me-badge" id="meBadge" type="button" title="Change your Moon"></button>
+      <button class="icon-btn" id="drawerBtn" type="button" aria-controls="sidebar" aria-expanded="false">Online <span id="onlineTotal">0</span></button>
+    </div>
+    <nav class="rooms" id="rooms" aria-label="Rooms"></nav>
+    <div class="mode-note hidden" id="modeNote"></div>
+  </header>
+
+  <main>
+    <div id="messages" role="log" aria-live="polite" aria-label="Messages"></div>
+    <div class="scrim hidden" id="scrim"></div>
+    <aside id="sidebar" aria-label="Moon signs and people online">
+      <div class="row" style="align-items:center">
+        <h2>Highlight a Moon</h2>
+        <button class="icon-btn drawer-close" id="drawerClose" type="button" style="flex:0" aria-label="Close">✕</button>
+      </div>
+      <div class="filters" id="filters"></div>
+      <button class="btn clear-filter hidden" id="clearFilter" type="button">Clear highlight</button>
+      <h2 style="margin-top:18px">Online in this room</h2>
+      <ul id="onlineList"></ul>
+    </aside>
+  </main>
+
+  <form class="composer" id="composer" autocomplete="off">
+    <input type="text" id="msgInput" maxlength="500" placeholder="Say something to the sky…" aria-label="Message">
+    <button class="btn primary" type="submit">Send</button>
+  </form>
+</div>
+
+<script>
+/* =====================================================================
+   1. FIREBASE CONFIG. Paste your Firebase web config here.
+   Leave apiKey empty to run in local demo mode (chat between tabs in
+   this browser only). See README.md for the database rules.
+   ===================================================================== */
+const FIREBASE_CONFIG = {
+  apiKey: "",
+  authDomain: "YOUR-PROJECT.firebaseapp.com",
+  databaseURL: "https://YOUR-PROJECT-default-rtdb.firebaseio.com",
+  projectId: "YOUR-PROJECT",
+  appId: ""
+};
+const FIREBASE_VERSION = "10.12.2";
+const MESSAGE_WINDOW_HOURS = 24;   // only messages newer than this are loaded
+const MESSAGE_LIMIT = 150;
+
+/* =====================================================================
+   2. THE 13 SIGNS. Keys match the IAU constellation names that
+   astronomy-engine returns for points on the ecliptic.
+   ===================================================================== */
+const SIGNS = [
+  { key: "aries",       iau: "Aries",       name: "Aries",       glyph: "♈" },
+  { key: "taurus",      iau: "Taurus",      name: "Taurus",      glyph: "♉" },
+  { key: "gemini",      iau: "Gemini",      name: "Gemini",      glyph: "♊" },
+  { key: "cancer",      iau: "Cancer",      name: "Cancer",      glyph: "♋" },
+  { key: "leo",         iau: "Leo",         name: "Leo",         glyph: "♌" },
+  { key: "virgo",       iau: "Virgo",       name: "Virgo",       glyph: "♍" },
+  { key: "libra",       iau: "Libra",       name: "Libra",       glyph: "♎" },
+  { key: "scorpio",     iau: "Scorpius",    name: "Scorpio",     glyph: "♏" },
+  { key: "ophiuchus",   iau: "Ophiuchus",   name: "Ophiuchus",   glyph: "⛎" },
+  { key: "sagittarius", iau: "Sagittarius", name: "Sagittarius", glyph: "♐" },
+  { key: "capricorn",   iau: "Capricornus", name: "Capricorn",   glyph: "♑" },
+  { key: "aquarius",    iau: "Aquarius",    name: "Aquarius",    glyph: "♒" },
+  { key: "pisces",      iau: "Pisces",      name: "Pisces",      glyph: "♓" }
+];
+const SIGN_BY_KEY = Object.fromEntries(SIGNS.map(s => [s.key, s]));
+const SIGN_BY_IAU = Object.fromEntries(SIGNS.map(s => [s.iau, s]));
+const TEXT_VS = "︎"; // ask for the text (not emoji) form of a glyph
+const glyphOf = key => (SIGN_BY_KEY[key] ? SIGN_BY_KEY[key].glyph + TEXT_VS : "☾");
+
+/* =====================================================================
+   3. TRUE-SKY MOON MATH (astronomy-engine).
+   The Moon's geocentric ecliptic longitude (true ecliptic and equinox
+   of date) is projected onto the ecliptic and looked up against the
+   official IAU constellation boundaries. Precession is handled by the
+   library, so boundaries are correct for any date.
+   ===================================================================== */
+const A = window.Astronomy;
+
+function constellationAtEclipticLon(lonDeg, time) {
+  const lon = ((lonDeg % 360) + 360) % 360;
+  const ecl = A.VectorFromSphere(new A.Spherical(0, lon, 1), time);
+  const eqj = A.RotateVector(A.Rotation_ECT_EQJ(time), ecl);
+  const eq = A.EquatorFromVector(eqj);
+  return A.Constellation(eq.ra, eq.dec).name;
+}
+
+// Find the ecliptic longitude where the constellation changes, searching
+// from lon in direction dir (+1 forward, -1 backward).
+function findBoundary(lon, name, time, dir) {
+  let inside = lon, step = 0.5, outside = null;
+  for (let travelled = 0; travelled < 60; travelled += step) {
+    const probe = inside + dir * step;
+    if (constellationAtEclipticLon(probe, time) !== name) { outside = probe; break; }
+    inside = probe;
+  }
+  if (outside === null) return inside;
+  for (let i = 0; i < 24; i++) {
+    const mid = (inside + outside) / 2;
+    if (constellationAtEclipticLon(mid, time) === name) inside = mid; else outside = mid;
+  }
+  return (inside + outside) / 2;
+}
+
+function norm360(x) { return ((x % 360) + 360) % 360; }
+
+function moonPosition(date) {
+  const time = A.MakeTime(date);
+  const lon = A.EclipticGeoMoon(time).lon;
+  const iau = constellationAtEclipticLon(lon, time);
+  const sign = SIGN_BY_IAU[iau];
+  const start = findBoundary(lon, iau, time, -1);
+  const end = findBoundary(lon, iau, time, +1);
+  return {
+    date, lon, iau,
+    key: sign ? sign.key : null,
+    degree: norm360(lon - start),   // degrees into the constellation
+    width: norm360(end - start)     // full span of the constellation on the ecliptic
+  };
+}
+
+// Quick sign-only lookup, used when scanning a day.
+function moonSignKey(date) {
+  const time = A.MakeTime(date);
+  const sign = SIGN_BY_IAU[constellationAtEclipticLon(A.EclipticGeoMoon(time).lon, time)];
+  return sign ? sign.key : null;
+}
+
+// Every moment in [startMs, endMs] when the Moon changed constellation.
+function signChanges(startMs, endMs) {
+  const changes = [];
+  const stepMs = 3600e3;
+  let t0 = startMs, k0 = moonSignKey(new Date(t0));
+  const first = k0;
+  while (t0 < endMs) {
+    const t1 = Math.min(t0 + stepMs, endMs);
+    const k1 = moonSignKey(new Date(t1));
+    if (k1 !== k0) {
+      let lo = t0, hi = t1;
+      while (hi - lo > 30e3) {
+        const mid = (lo + hi) / 2;
+        if (moonSignKey(new Date(mid)) === k0) lo = mid; else hi = mid;
+      }
+      changes.push({ at: new Date(hi), from: k0, to: k1 });
+    }
+    t0 = t1; k0 = k1;
+  }
+  return { first, changes };
+}
+
+function fmtDeg(d) {
+  let deg = Math.floor(d), min = Math.round((d - deg) * 60);
+  if (min === 60) { deg += 1; min = 0; }
+  return `${deg}°${String(min).padStart(2, "0")}′`;
+}
+
+/* =====================================================================
+   4. TIME ZONES. Turn a local wall-clock time in an IANA zone (or a
+   fixed UTC offset) into a UTC instant.
+   ===================================================================== */
+function zoneOffsetMs(utcMs, timeZone) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", second: "2-digit"
+  }).formatToParts(new Date(utcMs));
+  const p = Object.fromEntries(parts.map(x => [x.type, x.value]));
+  const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour % 24, +p.minute, +p.second);
+  return asUtc - Math.floor(utcMs / 1000) * 1000;
+}
+
+function wallClockMs(y, mo, d, h, mi) {
+  // Date.UTC treats years 0-99 as 1900-1999, so set the year separately.
+  const dt = new Date(Date.UTC(2000, mo - 1, d, h, mi));
+  dt.setUTCFullYear(y);
+  return dt.getTime();
+}
+
+function localToUtc(y, mo, d, h, mi, zone) {
+  const wall = wallClockMs(y, mo, d, h, mi);
+  if (zone.type === "offset") return new Date(wall - zone.minutes * 60e3);
+  let guess = wall - zoneOffsetMs(wall, zone.tz);
+  guess = wall - zoneOffsetMs(guess, zone.tz);
+  return new Date(guess);
+}
+
+function fmtLocal(date, zone) {
+  const opts = { hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+  if (zone.type === "offset") {
+    const shifted = new Date(date.getTime() + zone.minutes * 60e3);
+    return shifted.toLocaleTimeString("en-GB", { ...opts, timeZone: "UTC" });
+  }
+  return date.toLocaleTimeString("en-GB", { ...opts, timeZone: zone.tz });
+}
+
+function fmtUtc(date) {
+  return date.toISOString().replace("T", " ").slice(0, 16) + " UTC";
+}
+
+/* =====================================================================
+   5. MOON GATE
+   ===================================================================== */
+const $ = id => document.getElementById(id);
+const state = {
+  mode: "calc",
+  city: null,          // { label, tz }
+  picked: null,        // sign key chosen in "I know my Moon"
+  result: null,        // { key, degree, width, approximate, note }
+  profile: null,       // saved profile
+  room: "lounge",
+  filter: null,
+  presence: {},
+  backend: null
+};
+
+(function fillOffsets() {
+  const sel = $("utcOffset");
+  for (let m = -12 * 60; m <= 14 * 60; m += 15) {
+    if (m % 60 !== 0 && ![-570, -210, 210, 270, 330, 345, 390, 525, 570, 630, 765, 825].includes(m)) continue;
+    const sign = m < 0 ? "−" : "+";
+    const a = Math.abs(m);
+    const o = document.createElement("option");
+    o.value = String(m);
+    o.textContent = `UTC${sign}${String(Math.floor(a / 60)).padStart(2, "0")}:${String(a % 60).padStart(2, "0")}`;
+    sel.appendChild(o);
+  }
+})();
+
+(function fillPickGrid() {
+  const grid = $("pickGrid");
+  for (const s of SIGNS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("aria-pressed", "false");
+    b.dataset.key = s.key;
+    b.innerHTML = `<span class="glyph"></span><span></span>`;
+    b.children[0].textContent = s.glyph + TEXT_VS;
+    b.children[1].textContent = s.name;
+    b.addEventListener("click", () => {
+      state.picked = s.key;
+      grid.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      state.result = { key: s.key, degree: null, approximate: false, note: null, source: "picked" };
+      showReveal();
+    });
+    grid.appendChild(b);
+  }
+})();
+
+function setMode(mode) {
+  state.mode = mode;
+  $("tabCalc").setAttribute("aria-selected", String(mode === "calc"));
+  $("tabPick").setAttribute("aria-selected", String(mode === "pick"));
+  $("panelCalc").classList.toggle("hidden", mode !== "calc");
+  $("panelPick").classList.toggle("hidden", mode !== "pick");
+  $("reveal").classList.add("hidden");
+  hideError();
+}
+$("tabCalc").addEventListener("click", () => setMode("calc"));
+$("tabPick").addEventListener("click", () => setMode("pick"));
+
+$("unknownTime").addEventListener("change", e => {
+  $("birthTime").disabled = e.target.checked;
+});
+
+function showError(msg) { const el = $("gateError"); el.textContent = msg; el.classList.remove("hidden"); }
+function hideError() { $("gateError").classList.add("hidden"); }
+
+async function searchCity() {
+  const q = $("cityInput").value.trim();
+  const list = $("cityResults");
+  list.innerHTML = "";
+  hideError();
+  if (q.length < 2) { showError("Type at least two letters of the city name."); return; }
+  $("citySearch").disabled = true;
+  try {
+    const url = "https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&format=json&name=" + encodeURIComponent(q);
+    const res = await fetch(url);
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    const data = await res.json();
+    const results = (data.results || []).filter(r => r.timezone);
+    if (!results.length) { showError("No city found. Try another spelling, or pick a UTC offset below."); return; }
+    for (const r of results) {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button";
+      const label = [r.name, r.admin1, r.country].filter(Boolean).join(", ");
+      b.textContent = `${label} · ${r.timezone}`;
+      b.addEventListener("click", () => {
+        state.city = { label, tz: r.timezone };
+        $("cityChosen").textContent = `✓ ${label} (${r.timezone})`;
+        $("cityChosen").classList.remove("hidden");
+        $("utcOffset").value = "";
+        list.innerHTML = "";
+      });
+      li.appendChild(b);
+      list.appendChild(li);
+    }
+  } catch (err) {
+    showError("City search is unavailable right now. Pick a UTC offset below instead.");
+  } finally {
+    $("citySearch").disabled = false;
+  }
+}
+$("citySearch").addEventListener("click", searchCity);
+$("cityInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); searchCity(); } });
+
+function currentZone() {
+  const off = $("utcOffset").value;
+  if (off !== "") return { type: "offset", minutes: +off, label: $("utcOffset").selectedOptions[0].textContent };
+  if (state.city) return { type: "tz", tz: state.city.tz, label: state.city.label };
+  return null;
+}
+
+function calculate() {
+  hideError();
+  if (!A) { showError("The astronomy library didn't load. Check your connection, or use \"I know my Moon\"."); return; }
+  const dateStr = $("birthDate").value;
+  if (!dateStr) { showError("Enter your birth date."); return; }
+  const zone = currentZone();
+  if (!zone) { showError("Find your birth city, or choose a UTC offset."); return; }
+  const [y, mo, d] = dateStr.split("-").map(Number);
+  const unknown = $("unknownTime").checked;
+  let h = 12, mi = 0;
+  if (!unknown) {
+    const t = $("birthTime").value;
+    if (!t) { showError("Enter your birth time, or tick \"I don't know my exact birth time\"."); return; }
+    [h, mi] = t.split(":").map(Number);
+  }
+  const birth = localToUtc(y, mo, d, h, mi, zone);
+  if (isNaN(birth)) { showError("That date couldn't be read."); return; }
+  const pos = moonPosition(birth);
+  if (!pos.key) { showError("Couldn't place the Moon for that moment. Please check the date."); return; }
+
+  let note = null;
+  if (unknown) {
+    const dayStart = localToUtc(y, mo, d, 0, 0, zone).getTime();
+    const dayEnd = localToUtc(y, mo, d, 23, 59, zone).getTime();
+    const { first, changes } = signChanges(dayStart, dayEnd);
+    if (changes.length) {
+      const parts = [`On that day the Moon began in ${SIGN_BY_KEY[first].name}`];
+      for (const c of changes) parts.push(`crossed into ${SIGN_BY_KEY[c.to].name} at about ${fmtLocal(c.at, zone)} local time`);
+      note = parts.join(", then ") + ". We used 12:00 noon. If you were born on the other side of that crossing, your Moon is the other sign, so check your birth time if you can.";
+    } else {
+      note = `The Moon stayed in ${SIGN_BY_KEY[pos.key].name} all day, so your Moon sign is certain even without a birth time. Only the degree is estimated (we used 12:00 noon).`;
+    }
+  }
+  state.result = {
+    key: pos.key, degree: pos.degree, width: pos.width, lon: pos.lon,
+    approximate: unknown, note, source: "calculated",
+    detail: `Moon at ecliptic longitude ${pos.lon.toFixed(2)}° for ${fmtUtc(birth)} (${zone.label}). ${SIGN_BY_KEY[pos.key].name} spans ${pos.width.toFixed(1)}° of the ecliptic.`
+  };
+  showReveal();
+}
+$("calcBtn").addEventListener("click", calculate);
+
+function showReveal() {
+  const r = state.result;
+  const s = SIGN_BY_KEY[r.key];
+  $("revealGlyph").textContent = s.glyph + TEXT_VS;
+  $("revealDeg").textContent = r.degree == null ? `${s.name} Moon` : `${r.approximate ? "≈ " : ""}${fmtDeg(r.degree)} ${s.name}`;
+  $("revealDetail").textContent = r.detail || "Your chosen 13-sign Moon.";
+  $("revealNote").textContent = r.note || "";
+  $("revealNote").classList.toggle("hidden", !r.note);
+  const sky = currentSky();
+  $("revealSky").textContent = sky ? `The Moon right now: ${SIGN_BY_KEY[sky.key].name} ${fmtDeg(sky.degree)}` : "";
+  $("reveal").classList.remove("hidden");
+  $("reveal").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function makeUid() {
+  const a = new Uint8Array(10);
+  crypto.getRandomValues(a);
+  return Array.from(a, b => b.toString(16).padStart(2, "0")).join("");
+}
+
+$("enterBtn").addEventListener("click", () => {
+  const name = $("displayName").value.trim().replace(/\s+/g, " ");
+  if (!name) { showError("Choose a display name."); $("displayName").focus(); return; }
+  const r = state.result;
+  const prev = loadProfile();
+  state.profile = {
+    uid: prev ? prev.uid : makeUid(),
+    name: name.slice(0, 24),
+    sign: r.key,
+    deg: r.degree == null ? null : Math.round(r.degree * 100) / 100
+  };
+  localStorage.setItem("moonlit.profile", JSON.stringify(state.profile));
+  openChat();
+});
+
+function loadProfile() {
+  try {
+    const p = JSON.parse(localStorage.getItem("moonlit.profile"));
+    if (p && p.uid && p.name && SIGN_BY_KEY[p.sign]) return p;
+  } catch (e) {}
+  return null;
+}
+
+/* =====================================================================
+   6. LIVE TRANSIT BANNER
+   ===================================================================== */
+function currentSky() {
+  if (!A) return null;
+  try { return moonPosition(new Date()); } catch (e) { return null; }
+}
+function updateTransit() {
+  const el = $("transit");
+  const sky = currentSky();
+  if (!sky || !sky.key) { el.textContent = "Current sky unavailable"; return; }
+  const s = SIGN_BY_KEY[sky.key];
+  el.innerHTML = `<span>Current Sky:</span><span class="glyph"></span><span></span>`;
+  el.children[1].textContent = s.glyph + TEXT_VS;
+  el.children[2].textContent = `Moon in ${s.name} ${fmtDeg(sky.degree)}`;
+}
+
+/* =====================================================================
+   7. CHAT BACKENDS
+   Both expose: join(room, onMessage, onPresence), send(room, text), leave()
+   ===================================================================== */
+function firebaseConfigured() {
+  return !!(FIREBASE_CONFIG.apiKey && FIREBASE_CONFIG.databaseURL && !FIREBASE_CONFIG.databaseURL.includes("YOUR-PROJECT"));
+}
+
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement("script");
+    s.src = src; s.onload = resolve; s.onerror = () => reject(new Error("Failed to load " + src));
+    document.head.appendChild(s);
+  });
+}
+
+async function createFirebaseBackend() {
+  const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/`;
+  await loadScript(base + "firebase-app-compat.js");
+  await loadScript(base + "firebase-auth-compat.js");
+  await loadScript(base + "firebase-database-compat.js");
+  const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(FIREBASE_CONFIG);
+  const cred = await firebase.auth(app).signInAnonymously();
+  const uid = cred.user.uid;
+  const db = firebase.database(app);
+  let detach = [];
+
+  return {
+    label: "live",
+    uid,
+    join(room, onMessage, onPresence) {
+      this.leave();
+      const msgs = db.ref(`rooms/${room}/messages`)
+        .orderByChild("ts").startAt(Date.now() - MESSAGE_WINDOW_HOURS * 3600e3).limitToLast(MESSAGE_LIMIT);
+      const onAdd = snap => onMessage({ id: snap.key, ...snap.val() });
+      msgs.on("child_added", onAdd);
+
+      const presRoom = db.ref(`presence/${room}`);
+      const onPres = snap => onPresence(snap.val() || {});
+      presRoom.on("value", onPres);
+
+      const mine = db.ref(`presence/${room}/${uid}`);
+      const connected = db.ref(".info/connected");
+      const onConn = snap => {
+        if (snap.val() !== true) return;
+        mine.onDisconnect().remove().then(() => mine.set({
+          name: state.profile.name, sign: state.profile.sign, ts: firebase.database.ServerValue.TIMESTAMP
+        }));
+      };
+      connected.on("value", onConn);
+
+      detach = [
+        () => msgs.off("child_added", onAdd),
+        () => presRoom.off("value", onPres),
+        () => connected.off("value", onConn),
+        () => { mine.onDisconnect().cancel(); mine.remove(); }
+      ];
+    },
+    send(room, text) {
+      const msg = { uid, name: state.profile.name, sign: state.profile.sign, text, ts: firebase.database.ServerValue.TIMESTAMP };
+      if (state.profile.deg != null) msg.deg = state.profile.deg;
+      return db.ref(`rooms/${room}/messages`).push(msg);
+    },
+    leave() { detach.forEach(fn => { try { fn(); } catch (e) {} }); detach = []; }
+  };
+}
+
+// Demo mode: tabs of this browser talk over BroadcastChannel; history lives in localStorage.
+function createDemoBackend() {
+  // one id per tab, so two tabs of the same browser show up as two people
+  let uid = sessionStorage.getItem("moonlit.tab");
+  if (!uid) { uid = makeUid(); sessionStorage.setItem("moonlit.tab", uid); }
+  const channel = "BroadcastChannel" in window ? new BroadcastChannel("moonlit-demo") : null;
+  let current = null, onMsg = null, onPres = null, beat = null;
+  const peers = {};
+
+  const histKey = room => `moonlit.demo.${room}`;
+  const readHist = room => { try { return JSON.parse(localStorage.getItem(histKey(room))) || []; } catch (e) { return []; } };
+  const writeHist = (room, list) => localStorage.setItem(histKey(room), JSON.stringify(list.slice(-MESSAGE_LIMIT)));
+
+  function emitPresence() {
+    const now = Date.now();
+    for (const k in peers) if (now - peers[k].ts > 25e3) delete peers[k];
+    peers[uid] = { name: state.profile.name, sign: state.profile.sign, ts: now };
+    onPres && onPres({ ...peers });
+  }
+  function heartbeat() {
+    channel && channel.postMessage({ type: "hello", room: current, uid, name: state.profile.name, sign: state.profile.sign });
+    emitPresence();
+  }
+  if (channel) channel.onmessage = ({ data }) => {
+    if (!data || data.room !== current) return;
+    if (data.type === "msg") onMsg && onMsg(data.msg);
+    if (data.type === "hello") { const isNew = !peers[data.uid]; peers[data.uid] = { name: data.name, sign: data.sign, ts: Date.now() }; emitPresence(); if (isNew) heartbeat(); }
+    if (data.type === "bye") { delete peers[data.uid]; emitPresence(); }
+  };
+  window.addEventListener("pagehide", () => channel && current && channel.postMessage({ type: "bye", room: current, uid }));
+
+  return {
+    label: "demo",
+    uid,
+    join(room, onMessage, onPresence) {
+      this.leave();
+      current = room; onMsg = onMessage; onPres = onPresence;
+      const cutoff = Date.now() - MESSAGE_WINDOW_HOURS * 3600e3;
+      readHist(room).filter(m => m.ts >= cutoff).forEach(onMessage);
+      heartbeat();
+      beat = setInterval(heartbeat, 10e3);
+    },
+    send(room, text) {
+      const msg = { id: makeUid(), uid, name: state.profile.name, sign: state.profile.sign, text, ts: Date.now() };
+      if (state.profile.deg != null) msg.deg = state.profile.deg;
+      writeHist(room, [...readHist(room), msg]);
+      channel && channel.postMessage({ type: "msg", room, msg });
+      onMsg && onMsg(msg);
+      return Promise.resolve();
+    },
+    leave() {
+      if (beat) clearInterval(beat);
+      if (channel && current) channel.postMessage({ type: "bye", room: current, uid });
+      for (const k in peers) delete peers[k];
+      current = null;
+    }
+  };
+}
+
+/* =====================================================================
+   8. CHAT UI
+   ===================================================================== */
+const seen = new Set();
+
+function badgeEl(sign, deg) {
+  const s = SIGN_BY_KEY[sign];
+  const b = document.createElement("span");
+  b.className = "badge";
+  const g = document.createElement("span");
+  g.className = "glyph";
+  g.textContent = glyphOf(sign);
+  b.appendChild(g);
+  b.appendChild(document.createTextNode(s ? `${s.name} Moon` : "Moon"));
+  if (s && typeof deg === "number") b.title = `${deg.toFixed(1)}° ${s.name}`;
+  return b;
+}
+
+function renderMessage(m) {
+  if (!m || typeof m.text !== "string" || !SIGN_BY_KEY[m.sign]) return;
+  const id = m.id || `${m.uid}-${m.ts}`;
+  if (seen.has(id)) return;
+  seen.add(id);
+  const box = $("messages");
+  const empty = box.querySelector(".empty");
+  if (empty) empty.remove();
+
+  const nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+  const el = document.createElement("article");
+  el.className = "msg" + (m.uid === state.backend.uid ? " mine" : "");
+  el.dataset.sign = m.sign;
+  el.dataset.ts = String(typeof m.ts === "number" ? m.ts : Date.now());
+  if (state.filter && state.filter === m.sign) el.classList.add("hl");
+
+  const meta = document.createElement("div");
+  meta.className = "meta";
+  const name = document.createElement("span");
+  name.className = "name";
+  name.textContent = String(m.name || "Stargazer").slice(0, 24);
+  const time = document.createElement("time");
+  const when = new Date(+el.dataset.ts);
+  time.dateTime = when.toISOString();
+  time.textContent = when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  meta.append(name, badgeEl(m.sign, m.deg), time);
+
+  const text = document.createElement("div");
+  text.className = "text";
+  text.textContent = m.text.slice(0, 500);
+  el.append(meta, text);
+
+  // keep chronological order (server timestamps can arrive slightly out of order)
+  let before = null;
+  for (let n = box.lastElementChild; n; n = n.previousElementSibling) {
+    if (n.classList.contains("msg") && +n.dataset.ts <= +el.dataset.ts) break;
+    if (n.classList.contains("msg")) before = n;
+  }
+  box.insertBefore(el, before);
+  if (nearBottom || m.uid === state.backend.uid) box.scrollTop = box.scrollHeight;
+}
+
+function renderPresence(map) {
+  state.presence = map;
+  const counts = Object.fromEntries(SIGNS.map(s => [s.key, 0]));
+  const people = Object.entries(map).filter(([, p]) => p && SIGN_BY_KEY[p.sign]);
+  people.forEach(([, p]) => counts[p.sign]++);
+  $("onlineTotal").textContent = String(people.length);
+  for (const s of SIGNS) {
+    const c = document.querySelector(`#filters [data-key="${s.key}"] .count`);
+    c.textContent = String(counts[s.key]);
+    c.classList.toggle("on", counts[s.key] > 0);
+  }
+  const list = $("onlineList");
+  list.innerHTML = "";
+  people.sort((a, b) => String(a[1].name).localeCompare(String(b[1].name)));
+  for (const [, p] of people) {
+    const li = document.createElement("li");
+    const n = document.createElement("span");
+    n.textContent = String(p.name).slice(0, 24);
+    li.append(badgeEl(p.sign), n);
+    list.appendChild(li);
+  }
+}
+
+function buildFilters() {
+  const box = $("filters");
+  box.innerHTML = "";
+  for (const s of SIGNS) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.key = s.key;
+    b.setAttribute("aria-pressed", "false");
+    b.innerHTML = `<span class="glyph"></span><span class="lbl"></span><span class="count">0</span>`;
+    b.querySelector(".glyph").textContent = s.glyph + TEXT_VS;
+    b.querySelector(".lbl").textContent = s.name;
+    b.addEventListener("click", () => setFilter(state.filter === s.key ? null : s.key));
+    box.appendChild(b);
+  }
+}
+
+function setFilter(key) {
+  state.filter = key;
+  document.querySelectorAll("#filters button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.key === key)));
+  $("messages").classList.toggle("filtering", !!key);
+  document.querySelectorAll("#messages .msg").forEach(m => m.classList.toggle("hl", m.dataset.sign === key));
+  $("clearFilter").classList.toggle("hidden", !key);
+}
+$("clearFilter").addEventListener("click", () => setFilter(null));
+
+function buildRooms() {
+  const nav = $("rooms");
+  nav.innerHTML = "";
+  const mine = SIGN_BY_KEY[state.profile.sign];
+  const rooms = [
+    { id: "lounge", label: "☾ Global Moonlit Lounge" },
+    { id: mine.key, label: `${mine.glyph}${TEXT_VS} ${mine.name} Moon Room` }
+  ];
+  if (!rooms.some(r => r.id === state.room)) state.room = "lounge";
+  for (const r of rooms) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = r.label;
+    b.setAttribute("aria-current", String(r.id === state.room));
+    b.addEventListener("click", () => switchRoom(r.id));
+    nav.appendChild(b);
+  }
+}
+
+function switchRoom(room) {
+  state.room = room;
+  document.querySelectorAll("#rooms button").forEach((b, i) => b.setAttribute("aria-current", String((i === 0 ? "lounge" : state.profile.sign) === room)));
+  seen.clear();
+  const box = $("messages");
+  box.innerHTML = `<div class="empty">No messages in the last ${MESSAGE_WINDOW_HOURS} hours. Say hello to the sky.</div>`;
+  renderPresence({});
+  state.backend.join(room, renderMessage, renderPresence);
+}
+
+function toggleDrawer(open) {
+  $("sidebar").classList.toggle("open", open);
+  $("scrim").classList.toggle("hidden", !open);
+  $("drawerBtn").setAttribute("aria-expanded", String(open));
+}
+$("drawerBtn").addEventListener("click", () => toggleDrawer(true));
+$("drawerClose").addEventListener("click", () => toggleDrawer(false));
+$("scrim").addEventListener("click", () => toggleDrawer(false));
+document.addEventListener("keydown", e => { if (e.key === "Escape") toggleDrawer(false); });
+
+let lastSend = 0;
+$("composer").addEventListener("submit", async e => {
+  e.preventDefault();
+  const input = $("msgInput");
+  const text = input.value.trim();
+  if (!text || !state.backend) return;
+  if (Date.now() - lastSend < 800) return; // gentle flood guard
+  lastSend = Date.now();
+  input.value = "";
+  try {
+    await state.backend.send(state.room, text.slice(0, 500));
+  } catch (err) {
+    input.value = text;
+    systemLine("Message not sent: " + (err && err.message ? err.message : "unknown error"));
+  }
+});
+
+function systemLine(text) {
+  const d = document.createElement("div");
+  d.className = "system";
+  d.textContent = text;
+  $("messages").appendChild(d);
+}
+
+$("meBadge").addEventListener("click", () => {
+  if (state.backend) state.backend.leave();
+  $("app").classList.add("hidden");
+  $("gate").classList.remove("hidden");
+  $("displayName").value = state.profile ? state.profile.name : "";
+});
+
+async function openChat() {
+  $("gate").classList.add("hidden");
+  $("app").classList.remove("hidden");
+  const p = state.profile;
+  const s = SIGN_BY_KEY[p.sign];
+  const me = $("meBadge");
+  me.innerHTML = `<span class="glyph"></span><span></span>`;
+  me.children[0].textContent = s.glyph + TEXT_VS;
+  me.children[1].textContent = `${p.name} · ${p.deg != null ? fmtDeg(p.deg) + " " : ""}${s.name}`;
+
+  if (!state.backend) {
+    const note = $("modeNote");
+    if (firebaseConfigured()) {
+      try {
+        state.backend = await createFirebaseBackend();
+      } catch (err) {
+        note.textContent = "Couldn't connect to the live chat (" + (err.message || err) + "). Running in demo mode for now.";
+        note.classList.remove("hidden");
+      }
+    } else {
+      note.textContent = "Demo mode: messages are shared only between tabs of this browser. Add your Firebase config to go live.";
+      note.classList.remove("hidden");
+    }
+    if (!state.backend) state.backend = createDemoBackend();
+  }
+  buildFilters();
+  buildRooms();
+  switchRoom(state.room);
+  $("msgInput").focus();
+}
+
+/* =====================================================================
+   9. START
+   ===================================================================== */
+updateTransit();
+setInterval(updateTransit, 60e3);
+
+const saved = loadProfile();
+if (saved) {
+  state.profile = saved;
+  $("displayName").value = saved.name;
+  openChat();
+}
+</script>
+</body>
+</html>
